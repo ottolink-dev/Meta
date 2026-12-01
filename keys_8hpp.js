@@ -23,6 +23,7 @@ var keys_8hpp =
     [ "meta::keys::constraints::min", "namespacemeta_1_1keys_1_1constraints.html#a48d52b68a2ffb44683062dad9fc4e260", null ],
     [ "meta::keys::ui::min_x", "namespacemeta_1_1keys_1_1ui.html#ac81a65280be4f906e78e9ed4823c6154", null ],
     [ "meta::keys::ui::min_y", "namespacemeta_1_1keys_1_1ui.html#a18af73df9db6712f7c1fd149e722464d", null ],
+    [ "meta::keys::ui::plane_aspect", "namespacemeta_1_1keys_1_1ui.html#abca20660e8affd0b248e3a7258df478d", null ],
     [ "meta::keys::constraints::power_of_two", "namespacemeta_1_1keys_1_1constraints.html#a41a01ae5d2b6f41b08fd8cdf8c2a7ed4", null ],
     [ "meta::keys::ui::presets", "namespacemeta_1_1keys_1_1ui.html#aa10c249df5f6548c5ee851d7d010eeb8", null ],
     [ "meta::keys::ui::read_only", "namespacemeta_1_1keys_1_1ui.html#a0c990cdf97c705ff3def6eaca0a25491", null ],
