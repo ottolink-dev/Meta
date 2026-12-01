@@ -12,11 +12,8 @@ var namespacemeta_1_1keys =
     ] ],
     [ "state", "namespacemeta_1_1keys_1_1state.html", [
       [ "active", "namespacemeta_1_1keys_1_1state.html#a282afb7816edfbadabc0297d4ccbca60", null ],
-      [ "brush_radius", "namespacemeta_1_1keys_1_1state.html#a2fe765caee5530180b7878bd51a2da8c", null ],
-      [ "brush_strength", "namespacemeta_1_1keys_1_1state.html#a1e16eccf37c1f905767f1a3007a34206", null ],
       [ "last_active_value", "namespacemeta_1_1keys_1_1state.html#af585e82ba1d0e0b07f7e6fd042914464", null ],
-      [ "locked_xy", "namespacemeta_1_1keys_1_1state.html#ae1f27191e1a668b2f8eb92ad6ad1377b", null ],
-      [ "show_bg_image", "namespacemeta_1_1keys_1_1state.html#a73a712f791010ca0ed2216d5484ca406", null ]
+      [ "locked_xy", "namespacemeta_1_1keys_1_1state.html#ae1f27191e1a668b2f8eb92ad6ad1377b", null ]
     ] ],
     [ "ui", "namespacemeta_1_1keys_1_1ui.html", [
       [ "category", "namespacemeta_1_1keys_1_1ui.html#af0ac6f352b76ce82ed944bf38611fd28", null ],
@@ -33,10 +30,8 @@ var namespacemeta_1_1keys =
       [ "max_y", "namespacemeta_1_1keys_1_1ui.html#abd9bd2b1f01350fd4f4f62abc72e123d", null ],
       [ "min_x", "namespacemeta_1_1keys_1_1ui.html#ac81a65280be4f906e78e9ed4823c6154", null ],
       [ "min_y", "namespacemeta_1_1keys_1_1ui.html#a18af73df9db6712f7c1fd149e722464d", null ],
-      [ "plane_aspect", "namespacemeta_1_1keys_1_1ui.html#abca20660e8affd0b248e3a7258df478d", null ],
       [ "presets", "namespacemeta_1_1keys_1_1ui.html#aa10c249df5f6548c5ee851d7d010eeb8", null ],
       [ "read_only", "namespacemeta_1_1keys_1_1ui.html#a0c990cdf97c705ff3def6eaca0a25491", null ],
-      [ "show_toggle", "namespacemeta_1_1keys_1_1ui.html#a8b7331d7018d03d54bf5e6d9dc33e8e7", null ],
       [ "tooltip", "namespacemeta_1_1keys_1_1ui.html#a414a3aab9a63dfbcb792722e89e4a03d", null ],
       [ "widget_type", "namespacemeta_1_1keys_1_1ui.html#a795cd51a9d7dd259db39581857b53642", null ],
       [ "width", "namespacemeta_1_1keys_1_1ui.html#ae4e6cf0e267ff49461d6f93e6ff9a641", null ]
