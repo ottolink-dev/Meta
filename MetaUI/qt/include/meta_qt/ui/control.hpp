@@ -10,6 +10,8 @@
 
 #include "meta_qt/ui/theme.hpp"
 
+class QEnterEvent;
+class QKeyEvent;
 class QWheelEvent;
 
 namespace meta::qt
@@ -42,7 +44,8 @@ struct RowContext
  * enforced here rather than documented, because both have been re-broken:
  *
  * - Wheel events are ignored unless the control has focus, so scrolling the
- *   panel cannot silently change whatever value sits under the cursor.
+ *   panel cannot silently change whatever value sits under the cursor. Focus
+ *   taken by hovering does not count until the row is clicked.
  *   wheelEvent() is final; override handle_wheel() instead.
  * - is_editing() is set by begin_edit()/end_edit() alongside the matching
  *   signals, so a control cannot raise one without the other. The binder reads
@@ -67,6 +70,15 @@ public:
   /// `|value - default| > 1e-4`. Drives text colour only -- never the fill.
   bool is_modified() const { return modified_; }
   void set_modified(bool modified);
+
+  /** @brief Hovering a row gives it the keyboard focus, so the keys reach it
+   * without a click. On by default; a host can switch it off.
+   *
+   * Never taken from a field being typed in, an open popup, a held mouse
+   * button or an inactive window. Leaving the row keeps the focus there.
+   */
+  static void set_focus_on_hover(bool enabled);
+  static bool focus_on_hover();
 
 signals:
   void edit_started();
@@ -100,12 +112,31 @@ protected:
 
   void wheelEvent(QWheelEvent *event) final;
 
+  /** @brief Left (-1) or Right (+1) pressed on the focused control.
+   *
+   * Return true if the keys belong to this control, even at the end of its
+   * range, so a value that stops does not send the focus elsewhere. Return
+   * false if the control has no use for them: the key is then left unaccepted
+   * and a host may move the focus with it. Up and Down are never taken.
+   */
+  virtual bool handle_step(int steps, Qt::KeyboardModifiers modifiers);
+
+  /// Enter or F2 on the focused control: type a value, open a list.
+  virtual bool handle_activate();
+
+  void keyPressEvent(QKeyEvent *event) override;
+
+  void enterEvent(QEnterEvent *event) override;
+
+  bool event(QEvent *event) override;
+
 private:
   RowContext   ctx_;
   const Theme *theme_ = nullptr;
   bool         editing_ = false;
   bool         locked_ = false;
   bool         modified_ = false;
+  bool         hover_focus_ = false; // focus came from hovering, not a click
 };
 
 /** @brief Typed control interface.
