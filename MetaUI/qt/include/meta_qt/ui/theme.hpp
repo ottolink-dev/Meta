@@ -131,9 +131,9 @@ struct Metrics
   int press_out_ms = 100;
   int open_in_ms = 120; ///< a combo field taking on its open look
   int open_out_ms = 100;
-  int popup_close_ms = 90;     ///< a combo list put away; opens in section_ms
-  int highlight_move_ms = 70;  ///< a highlight moving from item to item
-  int page_fade_ms = 110;      ///< group pages crossfading
+  int popup_close_ms = 90;    ///< a combo list put away; opens in section_ms
+  int highlight_move_ms = 70; ///< a highlight moving from item to item
+  int page_fade_ms = 110;     ///< group pages crossfading
 
   // --- chevrons, on combo fields and section headers
   qreal chevron_width = 8.0;

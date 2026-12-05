@@ -452,25 +452,24 @@ MetaWidget *render_array(AbstractAttribute &abstract_attr,
                        attr.value_changed.notify(attr.value());
                      });
 
-    QObject::connect(
-        canvas,
-        &ArrayCanvas::setup_changed,
-        widget,
-        [&attr, canvas]()
-        {
-          attr.state()
-              .try_add(meta::keys::state::brush_radius,
-                       canvas->get_brush_radius())
-              ->value() = canvas->get_brush_radius();
-          attr.state()
-              .try_add(meta::keys::state::brush_strength,
-                       canvas->get_brush_strength())
-              ->value() = canvas->get_brush_strength();
-          attr.state()
-              .try_add(meta::keys::state::show_bg_image,
-                       canvas->get_show_bg_image())
-              ->value() = canvas->get_show_bg_image();
-        });
+    QObject::connect(canvas,
+                     &ArrayCanvas::setup_changed,
+                     widget,
+                     [&attr, canvas]()
+                     {
+                       attr.state()
+                           .try_add(meta::keys::state::brush_radius,
+                                    canvas->get_brush_radius())
+                           ->value() = canvas->get_brush_radius();
+                       attr.state()
+                           .try_add(meta::keys::state::brush_strength,
+                                    canvas->get_brush_strength())
+                           ->value() = canvas->get_brush_strength();
+                       attr.state()
+                           .try_add(meta::keys::state::show_bg_image,
+                                    canvas->get_show_bg_image())
+                           ->value() = canvas->get_show_bg_image();
+                     });
   }
   else
   {

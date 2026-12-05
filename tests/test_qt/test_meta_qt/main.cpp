@@ -1122,19 +1122,18 @@ int main(int argc, char *argv[])
 
     button->setCheckable(true);
 
-    QObject::connect(
-        button,
-        &QPushButton::toggled,
-        [&group]()
-        {
-          meta::qt::ContainerRenderOptions options;
-          options.category_policy = meta::qt::CategoryPolicy::Tree;
-          options.collapse_regex = std::regex("^Cat 1");
+    QObject::connect(button,
+                     &QPushButton::toggled,
+                     [&group]()
+                     {
+                       meta::qt::ContainerRenderOptions options;
+                       options.category_policy = meta::qt::CategoryPolicy::Tree;
+                       options.collapse_regex = std::regex("^Cat 1");
 
-          auto *widget = meta::qt::render(group, options);
+                       auto *widget = meta::qt::render(group, options);
 
-          widget->show();
-        });
+                       widget->show();
+                     });
 
     button->show();
   }

@@ -66,8 +66,7 @@ const std::vector<float> &ArrayCanvas::get_field_data() const { return field_; }
 void ArrayCanvas::set_brush_radius(int radius)
 {
   radius = std::max(1, radius);
-  if (brush_radius_ == radius)
-    return;
+  if (brush_radius_ == radius) return;
   brush_radius_ = radius;
   update();
 }
@@ -75,16 +74,14 @@ void ArrayCanvas::set_brush_radius(int radius)
 void ArrayCanvas::set_brush_strength(float strength)
 {
   strength = std::max(0.01f, strength);
-  if (brush_strength_ == strength)
-    return;
+  if (brush_strength_ == strength) return;
   brush_strength_ = strength;
   update();
 }
 
 void ArrayCanvas::set_show_bg_image(bool show)
 {
-  if (show_bg_image_ == show)
-    return;
+  if (show_bg_image_ == show) return;
   show_bg_image_ = show;
   update_field_image(QRect(0, 0, width_, height_));
   update();
@@ -192,12 +189,10 @@ void ArrayCanvas::draw_at(const QPoint &pos, Qt::MouseButtons buttons)
 
 void ArrayCanvas::update_field_image(const QRect &region)
 {
-  if (field_image_.isNull())
-    return;
+  if (field_image_.isNull()) return;
 
   const QRect bounds = region.intersected(QRect(0, 0, width_, height_));
-  if (bounds.isEmpty())
-    return;
+  if (bounds.isEmpty()) return;
 
   const bool is_image = !bg_image_.isNull() && show_bg_image_;
 
@@ -208,8 +203,7 @@ void ArrayCanvas::update_field_image(const QRect &region)
     {
       const float val = field_[static_cast<size_t>(j * width_ + i)];
       QColor      c = colormap(val);
-      if (is_image)
-        c.setAlphaF(val);
+      if (is_image) c.setAlphaF(val);
       row[i] = c.rgba();
     }
   }
