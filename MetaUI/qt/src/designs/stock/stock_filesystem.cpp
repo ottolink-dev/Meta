@@ -8,7 +8,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include "meta_common.hpp"
@@ -72,10 +72,13 @@ MetaWidget *render_filesystem(AbstractAttribute &abstract_attr,
           line_edit->setText(QString::fromStdString(value.string()));
         });
 
-    auto *browse_button = new QPushButton(QObject::tr("…"), widget);
+    auto *browse_button = new QToolButton(widget);
+    browse_button->setText(QObject::tr("…"));
     browse_button->setFixedWidth(28);
+    browse_button->setToolTip(QObject::tr("Browse"));
 
-    auto *clear_button = new QPushButton(QObject::tr("✕"), widget);
+    auto *clear_button = new QToolButton(widget);
+    clear_button->setText(QObject::tr("✕"));
     clear_button->setFixedWidth(24);
     clear_button->setToolTip(QObject::tr("Clear"));
 
@@ -87,7 +90,7 @@ MetaWidget *render_filesystem(AbstractAttribute &abstract_attr,
 
     QObject::connect(
         browse_button,
-        &QPushButton::clicked,
+        &QToolButton::clicked,
         widget,
         [&value,
          &attr,
@@ -141,7 +144,7 @@ MetaWidget *render_filesystem(AbstractAttribute &abstract_attr,
         });
 
     QObject::connect(clear_button,
-                     &QPushButton::clicked,
+                     &QToolButton::clicked,
                      widget,
                      [&attr, widget, line_edit]()
                      {
