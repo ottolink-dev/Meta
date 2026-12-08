@@ -247,6 +247,15 @@ void PresetComboBox::open_industrial_popup()
                                            current_idx,
                                            this);
 
+  this->connect(popup,
+                &industrial::ComboPopup::selected,
+                this,
+                [this](int index)
+                {
+                  this->on_index_activated(index);
+                  this->update();
+                });
+
   this->connect(
       popup,
       &industrial::ComboPopup::item_context_menu_requested,
