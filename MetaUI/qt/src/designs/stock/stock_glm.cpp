@@ -482,6 +482,7 @@ MetaWidget *render_vec2(AbstractAttribute &abstract_attr,
         [&value, bar, reset_btn, center_btn, unit_btn, min, max](bool active)
     {
       const bool full_domain = value.x <= min && value.y >= max;
+      bar->set_active(active);
       bar->setEnabled(active);
       reset_btn->setEnabled(active && !full_domain);
       center_btn->setEnabled(active);

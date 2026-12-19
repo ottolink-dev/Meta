@@ -49,6 +49,10 @@ public:
            int        decimals,
            QWidget   *parent = nullptr);
 
+  /// Whether the range itself is active (false displays the full domain).
+  bool is_active() const { return active_; }
+  void set_active(bool active);
+
   void set_value(glm::vec2 v);
   void set_theme(const Theme &theme);
   void set_histogram(const std::vector<float> &x, const std::vector<float> &y);
@@ -84,6 +88,7 @@ protected:
 private:
   Theme theme_;
   bool  industrial_ = false;
+  bool  active_ = true;
   enum class Handle
   {
     None,

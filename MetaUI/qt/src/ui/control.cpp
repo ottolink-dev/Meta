@@ -117,9 +117,9 @@ void ControlBase::keyPressEvent(QKeyEvent *event)
   const bool activate = key == Qt::Key_Return || key == Qt::Key_Enter ||
                         key == Qt::Key_F2;
 
-  if (!locked_ && ((step && handle_step(key == Qt::Key_Right ? 1 : -1,
-                                        event->modifiers())) ||
-                   (activate && handle_activate())))
+  if (!is_locked() && ((step && handle_step(key == Qt::Key_Right ? 1 : -1,
+                                            event->modifiers())) ||
+                       (activate && handle_activate())))
   {
     event->accept();
     return;
@@ -133,7 +133,7 @@ void ControlBase::enterEvent(QEnterEvent *event)
 {
   QWidget::enterEvent(event);
 
-  if (!hover_focus_enabled || hasFocus() || locked_ || !isActiveWindow() ||
+  if (!hover_focus_enabled || hasFocus() || is_locked() || !isActiveWindow() ||
       QApplication::activePopupWidget() ||
       QApplication::mouseButtons() != Qt::NoButton || typing_somewhere())
     return;
@@ -155,6 +155,11 @@ bool ControlBase::event(QEvent *event)
       hover_focus_ = false;
   }
 
+  else if (event->type() == QEvent::EnabledChange)
+  {
+    on_state_changed();
+  }
+
   return QWidget::event(event);
 }
 
@@ -163,7 +168,7 @@ void ControlBase::wheelEvent(QWheelEvent *event)
   // Unfocused controls must let the wheel through to the scroll area, or
   // scrolling the panel edits whatever value happens to be under the cursor.
   // Hovering alone gives the focus, so that does not count either.
-  if (!hasFocus() || hover_focus_ || locked_)
+  if (!hasFocus() || hover_focus_ || is_locked())
   {
     event->ignore();
     return;

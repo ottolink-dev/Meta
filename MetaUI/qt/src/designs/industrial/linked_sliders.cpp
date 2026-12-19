@@ -29,11 +29,11 @@ LinkedSliders::LinkedSliders(Attribute<glm::vec2> &attr,
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(2);
   auto *heading = new QHBoxLayout;
-  auto *label = new QLabel(QString::fromStdString(meta::common::label(attr)));
-  label->setFont(row_label_font());
-  label->setStyleSheet(QString("color: %1; background: transparent;")
-                           .arg(theme().ink_primary.name()));
-  heading->addWidget(label, 1);
+  label_ = new QLabel(QString::fromStdString(meta::common::label(attr)));
+  label_->setFont(row_label_font());
+  label_->setStyleSheet(QString("color: %1; background: transparent;")
+                            .arg(theme().ink_primary.name()));
+  heading->addWidget(label_, 1);
   link_ = new QToolButton;
   link_->setCheckable(true);
   link_->setChecked(linked_);
@@ -151,11 +151,21 @@ QSize LinkedSliders::sizeHint() const
 void LinkedSliders::on_state_changed()
 {
   if (!link_ || !sliders_[1]) return;
+
+  const bool locked = is_locked();
+
+  if (label_)
+  {
+    const QColor ink = locked ? theme().ink_locked : theme().ink_primary;
+    label_->setStyleSheet(
+        QString("color: %1; background: transparent;").arg(ink.name()));
+  }
+
   link_->setText(linked_ ? "X = Y" : "X / Y");
-  link_->setEnabled(!is_locked());
+  link_->setEnabled(!locked);
   for (int i = 0; i < 2; ++i)
   {
-    sliders_[i]->set_locked(is_locked() || (i == 1 && linked_));
+    sliders_[i]->set_locked(locked || (i == 1 && linked_));
     sliders_[i]->set_modified(is_modified());
   }
 }

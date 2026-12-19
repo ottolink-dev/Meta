@@ -135,6 +135,8 @@ void GradientBarWidget::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!isEnabled()) p.setOpacity(0.45);
+
   const QRectF    br = bar_rect();
   const QPalette &pal = palette();
 

@@ -7,6 +7,7 @@
 #include "meta_qt/designs/industrial/param_slider.hpp"
 #include "meta_qt/ui/control.hpp"
 #include <glm/glm.hpp>
+class QLabel;
 class QToolButton;
 namespace meta::qt::industrial
 {
@@ -30,6 +31,7 @@ private:
   Theme               axes_theme_;
   Attribute<float>    axes_[2] = {{"x", 0.f}, {"y", 0.f}};
   ParamSlider        *sliders_[2] = {nullptr, nullptr};
+  QLabel             *label_ = nullptr;
   QToolButton        *link_ = nullptr;
   AttributeContainer *state_ = nullptr;
   glm::vec2           value_{};

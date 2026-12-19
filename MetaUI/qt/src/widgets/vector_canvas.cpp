@@ -98,6 +98,8 @@ void VectorCanvas::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!isEnabled()) p.setOpacity(0.45);
+
   const QPoint    ctr = center();
   const float     R = radius();
   const QPalette &pal = palette();

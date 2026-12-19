@@ -64,7 +64,7 @@ public:
   /// True between begin_edit() and end_edit(); a sync must not fight this.
   bool is_editing() const { return editing_; }
 
-  bool is_locked() const { return locked_; }
+  bool is_locked() const { return locked_ || !isEnabled(); }
   void set_locked(bool locked);
 
   /// `|value - default| > 1e-4`. Drives text colour only -- never the fill.

@@ -364,6 +364,9 @@ void SliderFloat::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!this->isEnabled()) p.setOpacity(0.45);
+
+  const bool      hovered = this->is_hovered && this->isEnabled();
   const QPalette &pal = this->palette();
   const QColor    c_bg = pal.color(QPalette::Base);
   const QColor    c_fill = pal.color(QPalette::Highlight);
@@ -373,9 +376,9 @@ void SliderFloat::paintEvent(QPaintEvent *)
 
   // Background + border
   p.setBrush(c_bg);
-  p.setPen(QPen(this->is_hovered ? c_hover : c_border,
-                this->is_hovered ? this->style.border_width_hovered()
-                                 : this->style.border_width()));
+  p.setPen(QPen(hovered ? c_hover : c_border,
+                hovered ? this->style.border_width_hovered()
+                        : this->style.border_width()));
   p.drawRoundedRect(this->rect(),
                     this->style.border_radius(),
                     this->style.border_radius());

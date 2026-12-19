@@ -138,6 +138,8 @@ void XYCanvas::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!isEnabled()) p.setOpacity(0.45);
+
   const QRect  r = padded_rect();
   const QRectF rf = QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5);
   const QColor base = palette().color(QPalette::Base);
@@ -192,7 +194,7 @@ void XYCanvas::paintEvent(QPaintEvent *)
   p.drawLine(r.left(), cy, r.right(), cy);
 
   // the point: halo while dragging, accent disc with a light ring
-  if (dragging_)
+  if (dragging_ && isEnabled())
   {
     p.setPen(Qt::NoPen);
     p.setBrush(faded(accent, 0.25));

@@ -404,9 +404,11 @@ void RangeBar::paintEvent(QPaintEvent *)
     return;
   }
 
+  if (!isEnabled()) p.setOpacity(theme_.locked_thumb_alpha);
+
   const QRect tr = track_rect();
-  const float lo = isEnabled() ? value_.x : domain_min_;
-  const float hi = isEnabled() ? value_.y : domain_max_;
+  const float lo = active_ ? value_.x : domain_min_;
+  const float hi = active_ ? value_.y : domain_max_;
   const int   lx = value_to_canvas(lo);
   const int   hx = value_to_canvas(hi);
 
@@ -513,10 +515,19 @@ void RangeBar::paintEvent(QPaintEvent *)
              hi_txt);
 }
 
+void RangeBar::set_active(bool active)
+{
+  if (active_ == active) return;
+
+  active_ = active;
+  refresh_value();
+  update();
+}
+
 void RangeBar::set_value(glm::vec2 v)
 {
   value_ = v;
-  if (isEnabled()) clamp_and_order();
+  if (active_) clamp_and_order();
   refresh_value();
   update();
 }
@@ -627,8 +638,10 @@ void RangeBar::paint_row(QPainter &p)
   using namespace industrial;
 
   // Switched off, the row shows the whole domain, faded like a locked row.
-  const bool      off = !isEnabled();
-  const glm::vec2 shown = off ? glm::vec2(domain_min_, domain_max_) : value_;
+  // When only disabled (e.g. via enabled_by), keep the stored range visible.
+  const bool           locked = !active_ || !isEnabled();
+  const glm::vec2      shown = active_ ? value_
+                                       : glm::vec2(domain_min_, domain_max_);
   const SliderGeometry low_g = SliderGeometry::compute(theme_,
                                                        width(),
                                                        height(),
@@ -644,7 +657,7 @@ void RangeBar::paint_row(QPainter &p)
   SliderVisual visual;
   visual.category = category_;
   visual.modified = is_modified();
-  visual.locked = off;
+  visual.locked = locked;
   visual.hover = row_highlight_->hover();
   visual.drag = row_highlight_->drag();
 
@@ -825,8 +838,8 @@ QString RangeBar::number_text(float v) const { return display_float(v); }
 
 QString RangeBar::value_text() const
 {
-  const bool      off = !isEnabled();
-  const glm::vec2 shown = off ? glm::vec2(domain_min_, domain_max_) : value_;
+  const glm::vec2 shown = active_ ? value_
+                                  : glm::vec2(domain_min_, domain_max_);
   return number_text(shown.x) + QLatin1String(" ") + QChar(kRangeDash) +
          QLatin1String(" ") + number_text(shown.y);
 }
@@ -879,8 +892,8 @@ QRect RangeBar::number_rect(Handle end) const
   const int right = g.field.right() - 1 - theme_.metrics.value_field_padding;
   const int left = right - fm.horizontalAdvance(text) + 1;
 
-  const bool      off = !isEnabled();
-  const glm::vec2 shown = off ? glm::vec2(domain_min_, domain_max_) : value_;
+  const glm::vec2 shown = active_ ? value_
+                                  : glm::vec2(domain_min_, domain_max_);
   if (end == Handle::Low)
     return QRect(left,
                  g.rail.top(),
@@ -941,7 +954,7 @@ void RangeBar::close_editor()
 bool RangeBar::is_modified() const
 {
   // Like a slider row: |value - default| > 1e-4, and unknown counts as not.
-  return isEnabled() && default_value_ &&
+  return active_ && isEnabled() && default_value_ &&
          (std::abs(value_.x - default_value_->x) > kModifiedEpsilon ||
           std::abs(value_.y - default_value_->y) > kModifiedEpsilon);
 }
@@ -964,7 +977,8 @@ void RangeBar::refresh_value()
   const QString style = industrial::slider_value_stylesheet(theme_,
                                                             false,
                                                             is_modified(),
-                                                            !isEnabled());
+                                                            !active_ ||
+                                                                !isEnabled());
   if (editor_->styleSheet() != style) editor_->setStyleSheet(style);
 
   const QSignalBlocker blocker(editor_);
@@ -982,8 +996,12 @@ void RangeBar::resizeEvent(QResizeEvent *e)
 
 void RangeBar::changeEvent(QEvent *e)
 {
-  // switched on or off: the numbers shown and their ink change
-  if (e->type() == QEvent::EnabledChange) refresh_value();
+  // switched on or off: the ink (and inactive state) changes
+  if (e->type() == QEvent::EnabledChange)
+  {
+    refresh_value();
+    update();
+  }
   QWidget::changeEvent(e);
 }
 

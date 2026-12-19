@@ -299,6 +299,8 @@ void PointsCanvas::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!isEnabled()) p.setOpacity(0.45);
+
   const QRect r = canvas_rect();
 
   // Background
@@ -347,7 +349,7 @@ void PointsCanvas::paintEvent(QPaintEvent *)
   if (mode_ == Mode::Path && points_.size() >= 2)
   {
     // Highlight hovered segment (drawn first, underneath the main path)
-    if (hovered_segment_ >= 0)
+    if (isEnabled() && hovered_segment_ >= 0)
     {
       const int n = static_cast<int>(points_.size());
       const int j = (hovered_segment_ + 1) % n;

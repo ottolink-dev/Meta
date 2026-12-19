@@ -240,6 +240,8 @@ void CurveCanvas::paintEvent(QPaintEvent *)
   QPainter p(this);
   p.setRenderHint(QPainter::Antialiasing);
 
+  if (!isEnabled()) p.setOpacity(0.45);
+
   const QRect r = rect().adjusted(pad_, pad_, -pad_, -pad_);
 
   // Background
@@ -286,8 +288,8 @@ void CurveCanvas::paintEvent(QPaintEvent *)
   for (int i = 0; i < static_cast<int>(ctrl_.size()); ++i)
   {
     const QPointF canvas_pt = sample_to_canvas(ctrl_[i].x(), ctrl_[i].y(), r);
-    const bool    hovered = (i == hovered_idx_);
-    const bool    dragged = (i == drag_idx_);
+    const bool    hovered = isEnabled() && (i == hovered_idx_);
+    const bool    dragged = isEnabled() && (i == drag_idx_);
 
     p.setPen(QPen(palette().color(QPalette::Text), 1));
     p.setBrush(dragged   ? palette().color(QPalette::Highlight)

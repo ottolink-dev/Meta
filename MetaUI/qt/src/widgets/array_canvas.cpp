@@ -397,12 +397,14 @@ void ArrayCanvas::paintEvent(QPaintEvent *)
   QPainter painter(this);
   painter.setRenderHint(QPainter::Antialiasing);
 
-  Style  style(this);
-  int    radius = style.border_radius();
-  QColor border_color = is_hovered_ ? palette().color(QPalette::Highlight)
+  if (!isEnabled()) painter.setOpacity(0.45);
+
+  const bool hovered = is_hovered_ && isEnabled();
+  Style      style(this);
+  int        radius = style.border_radius();
+  QColor     border_color = hovered ? palette().color(QPalette::Highlight)
                                     : palette().color(QPalette::Mid);
-  int    border_w = is_hovered_ ? style.border_width_hovered()
-                                : style.border_width();
+  int border_w = hovered ? style.border_width_hovered() : style.border_width();
 
   // Background filled area
   QPainterPath outline;
@@ -414,9 +416,10 @@ void ArrayCanvas::paintEvent(QPaintEvent *)
   bool is_image = !bg_image_.isNull() && show_bg_image_;
   if (is_image)
   {
-    painter.setOpacity(0.5); // alpha overlay
+    painter.save();
+    painter.setOpacity(painter.opacity() * 0.5); // alpha overlay
     painter.drawImage(rect_img_, bg_image_);
-    painter.setOpacity(1.0);
+    painter.restore();
   }
 
   // Draw data field
@@ -432,7 +435,7 @@ void ArrayCanvas::paintEvent(QPaintEvent *)
   }
 
   // Draw brush outline
-  if (is_mouse_cursor_on_img())
+  if (isEnabled() && is_mouse_cursor_on_img())
   {
     QPoint mouse_pos = mapFromGlobal(QCursor::pos());
     QPen   pen(palette().color(QPalette::Highlight), 1);
