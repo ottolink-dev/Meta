@@ -11,6 +11,10 @@ constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_a22e55e1dfdc12a85ff7
 \item 
 constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_ac5900269126610e990455364219bab07}{drag\+\_\+max}} \mbox{[}$\,$\mbox{]} = "{}ui.\+drag\+\_\+max"{}
 \begin{DoxyCompactList}\small\item\em Highest value the rail spans, when that is lower than the real max. \end{DoxyCompactList}\item 
+constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_aaa0c4a67248b57b05106546736f09336}{enabled\+\_\+by}} \mbox{[}$\,$\mbox{]} = "{}ui.\+enabled\+\_\+by"{}
+\begin{DoxyCompactList}\small\item\em Key of a bool attribute in the same container that controls whether this attribute is enabled in the UI. \end{DoxyCompactList}\item 
+constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_ac9caa9289d1917bc06c766bef6cb3a44}{enabled\+\_\+when}} \mbox{[}$\,$\mbox{]} = "{}ui.\+enabled\+\_\+when"{}
+\begin{DoxyCompactList}\small\item\em Value of the \doxylink{namespacemeta_1_1keys_1_1ui_aaa0c4a67248b57b05106546736f09336}{ui.\+enabled\+\_\+by} bool attribute that enables this attribute; true when absent. \end{DoxyCompactList}\item 
 constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_a6d16095a5f2307e87fb41e7ff25220c8}{format}} \mbox{[}$\,$\mbox{]} = "{}ui.\+format"{}
 \item 
 constexpr char \mbox{\hyperlink{namespacemeta_1_1keys_1_1ui_a0df564b58f287af0329c510ea64902b5}{label}} \mbox{[}$\,$\mbox{]} = "{}ui.\+label"{}
@@ -80,7 +84,27 @@ Highest value the rail spans, when that is lower than the real max.
 
 A rail has to end somewhere comfortable to drag across, but the parameter behind it may legitimately accept far more. Spatial Frequency is the case that prompted this\+: 0 to 64 is the useful range to aim at, yet a user who knows they want 512 should be able to type it.
 
-Absent, the rail spans to \doxylink{namespacemeta_1_1keys_1_1constraints_a95348dc98f507f5e81b9546b5dee24d9}{constraints\+::max} and typing is bounded by the same value, which is the behaviour every attribute had before this key existed. \Hypertarget{namespacemeta_1_1keys_1_1ui_a6d16095a5f2307e87fb41e7ff25220c8}\index{meta::keys::ui@{meta::keys::ui}!format@{format}}
+Absent, the rail spans to \doxylink{namespacemeta_1_1keys_1_1constraints_a95348dc98f507f5e81b9546b5dee24d9}{constraints\+::max} and typing is bounded by the same value, which is the behaviour every attribute had before this key existed. \Hypertarget{namespacemeta_1_1keys_1_1ui_aaa0c4a67248b57b05106546736f09336}\index{meta::keys::ui@{meta::keys::ui}!enabled\_by@{enabled\_by}}
+\index{enabled\_by@{enabled\_by}!meta::keys::ui@{meta::keys::ui}}
+\doxysubsubsection{\texorpdfstring{enabled\_by}{enabled\_by}}
+{\footnotesize\ttfamily \label{namespacemeta_1_1keys_1_1ui_aaa0c4a67248b57b05106546736f09336} 
+char meta\+::keys\+::ui\+::enabled\+\_\+by\mbox{[}$\,$\mbox{]} = "{}ui.\+enabled\+\_\+by"{}\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [constexpr]}}
+
+
+
+Key of a bool attribute in the same container that controls whether this attribute is enabled in the UI. 
+
+\Hypertarget{namespacemeta_1_1keys_1_1ui_ac9caa9289d1917bc06c766bef6cb3a44}\index{meta::keys::ui@{meta::keys::ui}!enabled\_when@{enabled\_when}}
+\index{enabled\_when@{enabled\_when}!meta::keys::ui@{meta::keys::ui}}
+\doxysubsubsection{\texorpdfstring{enabled\_when}{enabled\_when}}
+{\footnotesize\ttfamily \label{namespacemeta_1_1keys_1_1ui_ac9caa9289d1917bc06c766bef6cb3a44} 
+char meta\+::keys\+::ui\+::enabled\+\_\+when\mbox{[}$\,$\mbox{]} = "{}ui.\+enabled\+\_\+when"{}\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [constexpr]}}
+
+
+
+Value of the \doxylink{namespacemeta_1_1keys_1_1ui_aaa0c4a67248b57b05106546736f09336}{ui.\+enabled\+\_\+by} bool attribute that enables this attribute; true when absent. 
+
+\Hypertarget{namespacemeta_1_1keys_1_1ui_a6d16095a5f2307e87fb41e7ff25220c8}\index{meta::keys::ui@{meta::keys::ui}!format@{format}}
 \index{format@{format}!meta::keys::ui@{meta::keys::ui}}
 \doxysubsubsection{\texorpdfstring{format}{format}}
 {\footnotesize\ttfamily \label{namespacemeta_1_1keys_1_1ui_a6d16095a5f2307e87fb41e7ff25220c8} 

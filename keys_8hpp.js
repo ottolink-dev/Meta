@@ -9,6 +9,8 @@ var keys_8hpp =
     [ "meta::keys::ui::closed", "namespacemeta_1_1keys_1_1ui.html#a742596fce7cefc8fe16bbb4db637749d", null ],
     [ "meta::keys::ui::data_provider", "namespacemeta_1_1keys_1_1ui.html#a22e55e1dfdc12a85ff78bb397765df73", null ],
     [ "meta::keys::ui::drag_max", "namespacemeta_1_1keys_1_1ui.html#ac5900269126610e990455364219bab07", null ],
+    [ "meta::keys::ui::enabled_by", "namespacemeta_1_1keys_1_1ui.html#aaa0c4a67248b57b05106546736f09336", null ],
+    [ "meta::keys::ui::enabled_when", "namespacemeta_1_1keys_1_1ui.html#ac9caa9289d1917bc06c766bef6cb3a44", null ],
     [ "meta::keys::constraints::enum_items", "namespacemeta_1_1keys_1_1constraints.html#a524c1fb2d07430c8ceebf1389618b069", null ],
     [ "meta::keys::constraints::file_filter", "namespacemeta_1_1keys_1_1constraints.html#a9dec97b900dfbddea4c749b8d0b5de13", null ],
     [ "meta::keys::ui::format", "namespacemeta_1_1keys_1_1ui.html#a6d16095a5f2307e87fb41e7ff25220c8", null ],
