@@ -47,6 +47,17 @@ inline constexpr char data_provider[] = "ui.data_provider";
  * value, which is the behaviour every attribute had before this key existed.
  */
 inline constexpr char drag_max[] = "ui.drag_max";
+
+/** @brief Key of a bool attribute in the same container that controls whether
+ * this attribute is enabled in the UI.
+ */
+inline constexpr char enabled_by[] = "ui.enabled_by";
+
+/** @brief Value of the ui.enabled_by bool attribute that enables this
+ * attribute; true when absent.
+ */
+inline constexpr char enabled_when[] = "ui.enabled_when";
+
 inline constexpr char format[] = "ui.format";
 inline constexpr char label[] = "ui.label";
 inline constexpr char label_false[] = "ui.label_false";

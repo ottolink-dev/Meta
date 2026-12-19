@@ -123,6 +123,16 @@ template <typename T> std::string label(const Attribute<T> &attr)
   return try_get<std::string>(attr, meta::keys::ui::label, attr.name());
 }
 
+inline std::string enabled_by(const AbstractAttribute &attr)
+{
+  return try_get<std::string>(attr, meta::keys::ui::enabled_by, std::string{});
+}
+
+inline bool enabled_when(const AbstractAttribute &attr)
+{
+  return try_get<bool>(attr, meta::keys::ui::enabled_when, true);
+}
+
 template <typename T> std::string format(const Attribute<T> &attr)
 {
   return try_get<std::string>(attr,
