@@ -37,6 +37,7 @@ if(META_ENABLE_QT_UI)
   set(CMAKE_AUTOMOC ON)
   list(APPEND UNITTEST_SOURCES
     test_conditional_enable.cpp
+    test_curve_canvas.cpp
     test_design_registry.cpp
     test_gradient_picker.cpp)
   list(APPEND UNITTEST_LIBS meta_qt)

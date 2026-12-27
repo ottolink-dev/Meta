@@ -15,7 +15,7 @@ CurveCanvas::CurveCanvas(std::vector<float> &samples,
                          QWidget            *parent)
     : QWidget(parent),
       samples_(samples),
-      curve_size_(curve_size),
+      curve_size_(std::max(curve_size, 2)),
       min_x_(min_x),
       max_x_(max_x),
       min_y_(min_y),
@@ -27,7 +27,7 @@ CurveCanvas::CurveCanvas(std::vector<float> &samples,
   setMouseTracking(true);
 
   // bootstrap control points from the current sample buffer,
-  // or default to a straight diagonal if the buffer is empty / flat.
+  // or default to a straight diagonal if the buffer is empty.
   init_control_points();
 }
 
@@ -38,13 +38,89 @@ QPointF CurveCanvas::canvas_to_sample(const QPointF &pt, const QRect &r) const
   return {min_x_ + nx * (max_x_ - min_x_), min_y_ + ny * (max_y_ - min_y_)};
 }
 
-float CurveCanvas::catmull_rom(float p0, float p1, float p2, float p3, float t)
+void CurveCanvas::clear_interaction_state()
 {
+  drag_idx_ = -1;
+  hovered_idx_ = -1;
+  moved_during_drag_ = false;
+  unsetCursor();
+}
+
+const std::vector<QPointF> &CurveCanvas::control_points() const
+{
+  return ctrl_;
+}
+
+std::vector<float> CurveCanvas::control_points_flat() const
+{
+  std::vector<float> flat;
+  flat.reserve(ctrl_.size() * 2);
+
+  for (const QPointF &pt : ctrl_)
+  {
+    flat.push_back(static_cast<float>(pt.x()));
+    flat.push_back(static_cast<float>(pt.y()));
+  }
+
+  return flat;
+}
+
+float CurveCanvas::evaluate_at(float x, const std::vector<QPointF> &ctrl) const
+{
+  const int n = static_cast<int>(ctrl.size());
+
+  if (n == 0) return min_y_;
+  if (n == 1) return std::clamp(float(ctrl[0].y()), min_y_, max_y_);
+
+  // find the segment [i, i+1] that contains x.
+  int i = 0;
+  while (i < n - 2 && ctrl[i + 1].x() < x)
+    ++i;
+
+  const float x1 = float(ctrl[i].x());
+  const float y1 = float(ctrl[i].y());
+  const float x2 = float(ctrl[i + 1].x());
+  const float y2 = float(ctrl[i + 1].y());
+  const float dx = x2 - x1;
+
+  if (dx <= 1e-6f) return std::clamp(y1, min_y_, max_y_);
+
+  const float t = std::clamp((x - x1) / dx, 0.f, 1.f);
+
+  // non-uniform Catmull-Rom slopes (dy/dx): central difference at interior
+  // knots, one-sided secant at endpoints. Reduces to standard Catmull-Rom
+  // when control points are uniformly spaced in x, without overshoot on
+  // uneven intervals.
+  auto slope_at = [&](int idx) -> float
+  {
+    if (idx <= 0)
+    {
+      const float d = float(ctrl[1].x() - ctrl[0].x());
+      return (d > 1e-6f) ? float(ctrl[1].y() - ctrl[0].y()) / d : 0.f;
+    }
+
+    if (idx >= n - 1)
+    {
+      const float d = float(ctrl[n - 1].x() - ctrl[n - 2].x());
+      return (d > 1e-6f) ? float(ctrl[n - 1].y() - ctrl[n - 2].y()) / d : 0.f;
+    }
+
+    const float d = float(ctrl[idx + 1].x() - ctrl[idx - 1].x());
+    return (d > 1e-6f) ? float(ctrl[idx + 1].y() - ctrl[idx - 1].y()) / d : 0.f;
+  };
+
+  const float m1 = slope_at(i) * dx;
+  const float m2 = slope_at(i + 1) * dx;
+
   const float t2 = t * t;
   const float t3 = t2 * t;
-  return 0.5f * ((2.f * p1) + (-p0 + p2) * t +
-                 (2.f * p0 - 5.f * p1 + 4.f * p2 - p3) * t2 +
-                 (-p0 + 3.f * p1 - 3.f * p2 + p3) * t3);
+  const float h00 = 2.f * t3 - 3.f * t2 + 1.f;
+  const float h10 = t3 - 2.f * t2 + t;
+  const float h01 = -2.f * t3 + 3.f * t2;
+  const float h11 = t3 - t2;
+
+  const float y = h00 * y1 + h10 * m1 + h01 * y2 + h11 * m2;
+  return std::clamp(y, min_y_, max_y_);
 }
 
 int CurveCanvas::hit_test(const QPoint &pos, const QRect &r) const
@@ -61,17 +137,8 @@ void CurveCanvas::init_control_points()
 {
   ctrl_.clear();
 
-  // Case 1: empty / trivially flat buffer → default identity diagonal.
-  const bool is_empty = (samples_.size() < 2);
-  const bool is_flat = !is_empty && [&]()
-  {
-    const float v0 = samples_.front();
-    for (float v : samples_)
-      if (std::abs(v - v0) > 1e-5f) return false;
-    return true;
-  }();
-
-  if (is_empty || is_flat)
+  // Case 1: empty / single-sample buffer → default identity diagonal.
+  if (samples_.size() < 2)
   {
     constexpr int n_boot = 5;
     for (int i = 0; i < n_boot; ++i)
@@ -80,64 +147,86 @@ void CurveCanvas::init_control_points()
       ctrl_.push_back(
           {min_x_ + t * (max_x_ - min_x_), min_y_ + t * (max_y_ - min_y_)});
     }
-    resample(); // buffer was trivial — overwrite is fine
+    resample(); // buffer was empty — initialize it
     return;
   }
 
-  // Case 2: meaningful buffer — extract control points from extrema so the
-  // Catmull-Rom reconstruction is faithful and resample() is NOT called
-  // (the existing buffer remains the ground truth until the user edits).
-  //
-  // Algorithm: always keep first + last sample, then insert local extrema
-  // (sign-change of first difference), capped at max_ctrl_ points total.
-  // When there are too many extrema, downsample uniformly among them.
-
-  const int n = static_cast<int>(samples_.size());
-
-  // Collect indices of local minima/maxima (excluding endpoints).
-  std::vector<int> extrema;
-  for (int i = 1; i < n - 1; ++i)
+  // Case 2: flat constant buffer → preserve exact constant value without
+  // overwriting samples_.
+  const float v0 = samples_.front();
+  bool        is_flat = true;
+  for (float v : samples_)
   {
-    const float dl = samples_[i] - samples_[i - 1];
-    const float dr = samples_[i + 1] - samples_[i];
-    if (dl * dr < 0.f || (dl == 0.f && dr != 0.f)) extrema.push_back(i);
-  }
-
-  // Build the final index list: endpoints + up to (max_ctrl_-2) extrema.
-  std::vector<int> indices;
-  indices.push_back(0);
-
-  const int max_inner = max_ctrl_ - 2;
-  if (static_cast<int>(extrema.size()) <= max_inner)
-  {
-    for (int idx : extrema)
-      indices.push_back(idx);
-  }
-  else
-  {
-    // Uniform subsample of extrema.
-    for (int k = 0; k < max_inner; ++k)
+    if (std::abs(v - v0) > 1e-5f)
     {
-      const int ei = static_cast<int>(
-          float(k) / float(max_inner - 1) * float(extrema.size() - 1) + 0.5f);
-      indices.push_back(extrema[ei]);
+      is_flat = false;
+      break;
     }
   }
 
-  indices.push_back(n - 1);
-
-  // Deduplicate (uniform subsample may repeat endpoints in edge cases).
-  std::sort(indices.begin(), indices.end());
-  indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
-
-  for (int idx : indices)
+  if (is_flat)
   {
-    const float t = float(idx) / float(n - 1);
-    ctrl_.push_back({min_x_ + t * (max_x_ - min_x_),
-                     std::clamp(samples_[idx], min_y_, max_y_)});
-
-    qDebug() << ctrl_.back();
+    const float y = std::clamp(v0, min_y_, max_y_);
+    ctrl_.push_back({min_x_, y});
+    ctrl_.push_back({max_x_, y});
+    return;
   }
+
+  // Case 3: non-trivial buffer — greedy error-driven Catmull-Rom fitting.
+  // Start with the two endpoints and iteratively insert the sample with the
+  // largest reconstruction error until within tolerance or capped at max_ctrl_.
+  const int   n = static_cast<int>(samples_.size());
+  const int   max_pts = std::min(max_ctrl_, n);
+  const float tol = std::max(1e-4f, 1e-3f * (max_y_ - min_y_));
+
+  std::vector<int>  indices = {0, n - 1};
+  std::vector<bool> used(static_cast<size_t>(n), false);
+  used[0] = true;
+  used[n - 1] = true;
+
+  auto rebuild_ctrl = [&]()
+  {
+    ctrl_.clear();
+    ctrl_.reserve(indices.size());
+
+    for (int idx : indices)
+    {
+      const float t = float(idx) / float(n - 1);
+      ctrl_.push_back({min_x_ + t * (max_x_ - min_x_),
+                       std::clamp(samples_[idx], min_y_, max_y_)});
+    }
+  };
+
+  while (static_cast<int>(indices.size()) < max_pts)
+  {
+    rebuild_ctrl();
+
+    int   best_idx = -1;
+    float max_err = 0.f;
+
+    for (int i = 1; i < n - 1; ++i)
+    {
+      if (used[i]) continue;
+
+      const float x = min_x_ + (max_x_ - min_x_) * float(i) / float(n - 1);
+      const float y_ref = std::clamp(samples_[i], min_y_, max_y_);
+      const float err = std::abs(evaluate_at(x, ctrl_) - y_ref);
+
+      if (err > max_err)
+      {
+        max_err = err;
+        best_idx = i;
+      }
+    }
+
+    if (best_idx < 0 || max_err <= tol) break;
+
+    used[best_idx] = true;
+    auto it = std::lower_bound(indices.begin(), indices.end(), best_idx);
+    indices.insert(it, best_idx);
+  }
+
+  rebuild_ctrl();
   // Do NOT call resample() — samples_ is already correct.
 }
 
@@ -147,6 +236,42 @@ void CurveCanvas::leaveEvent(QEvent *)
   update();
 }
 
+bool CurveCanvas::matches_samples(const std::vector<QPointF> &pts,
+                                  float                       tol) const
+{
+  if (pts.size() < 2 || samples_.size() < 2) return false;
+
+  std::vector<QPointF> sorted_pts = pts;
+  std::stable_sort(sorted_pts.begin(),
+                   sorted_pts.end(),
+                   [](const QPointF &a, const QPointF &b)
+                   { return a.x() < b.x(); });
+
+  const float eps = (tol >= 0.f) ? tol
+                                 : std::max(1e-4f, 1e-3f * (max_y_ - min_y_));
+  const int   n = static_cast<int>(samples_.size());
+
+  for (int s = 0; s < n; ++s)
+  {
+    const float x = min_x_ + (max_x_ - min_x_) * float(s) / float(n - 1);
+    const float y_eval = evaluate_at(x, sorted_pts);
+    const float y_ref = std::clamp(samples_[s], min_y_, max_y_);
+
+    if (std::abs(y_eval - y_ref) > eps) return false;
+  }
+
+  return true;
+}
+
+bool CurveCanvas::matches_samples_flat(const std::vector<float> &flat,
+                                       float                     tol) const
+{
+  std::vector<QPointF> pts;
+  if (!unpack_control_points(flat, pts)) return false;
+
+  return matches_samples(pts, tol);
+}
+
 void CurveCanvas::mouseMoveEvent(QMouseEvent *e)
 {
   const QRect r = padded_rect();
@@ -154,9 +279,11 @@ void CurveCanvas::mouseMoveEvent(QMouseEvent *e)
   if (drag_idx_ >= 0)
   {
     QPointF np = canvas_to_sample(QPointF(e->pos()) + drag_offset_, r);
+
     // Clamp to domain.
     np.setX(std::clamp(double(np.x()), double(min_x_), double(max_x_)));
     np.setY(std::clamp(double(np.y()), double(min_y_), double(max_y_)));
+
     // Prevent crossing neighbours on X.
     if (drag_idx_ > 0)
       np.setX(
@@ -166,6 +293,7 @@ void CurveCanvas::mouseMoveEvent(QMouseEvent *e)
           std::min(double(np.x()), double(ctrl_[drag_idx_ + 1].x()) - 1e-4));
 
     ctrl_[drag_idx_] = np;
+    moved_during_drag_ = true;
     resample();
     Q_EMIT curve_changed();
     update();
@@ -192,17 +320,32 @@ void CurveCanvas::mousePressEvent(QMouseEvent *e)
     if (idx >= 0)
     {
       drag_idx_ = idx;
+      moved_during_drag_ = false;
       drag_offset_ = sample_to_canvas(ctrl_[idx].x(), ctrl_[idx].y(), r) -
                      QPointF(e->pos());
     }
     else
     {
-      // Add a new control point.
-      const QPointF np = canvas_to_sample(QPointF(e->pos()), r);
-      ctrl_.push_back(np);
-      sort_ctrl();
+      // Add a new control point, clamped to domain, and allow immediate drag.
+      QPointF np = canvas_to_sample(QPointF(e->pos()), r);
+      np.setX(std::clamp(double(np.x()), double(min_x_), double(max_x_)));
+      np.setY(std::clamp(double(np.y()), double(min_y_), double(max_y_)));
+
+      auto      it = std::lower_bound(ctrl_.begin(),
+                                 ctrl_.end(),
+                                 np,
+                                 [](const QPointF &a, const QPointF &b)
+                                 { return a.x() < b.x(); });
+      const int new_idx = static_cast<int>(std::distance(ctrl_.begin(), it));
+      ctrl_.insert(it, np);
+
+      drag_idx_ = new_idx;
+      drag_offset_ = QPointF(0.0, 0.0);
+      moved_during_drag_ = false;
+
       resample();
       Q_EMIT curve_changed();
+      Q_EMIT drag_ended(); // treat new point as a committed edit
       update();
     }
   }
@@ -211,8 +354,13 @@ void CurveCanvas::mousePressEvent(QMouseEvent *e)
     if (idx >= 0 && ctrl_.size() > 2)
     {
       ctrl_.erase(ctrl_.begin() + idx);
+      hovered_idx_ = -1;
+      drag_idx_ = -1;
+      moved_during_drag_ = false;
+
       resample();
       Q_EMIT curve_changed();
+      Q_EMIT drag_ended();
       update();
     }
   }
@@ -222,10 +370,17 @@ void CurveCanvas::mouseReleaseEvent(QMouseEvent *e)
 {
   if (e->button() == Qt::LeftButton && drag_idx_ >= 0)
   {
-    sort_ctrl();
+    const bool moved = moved_during_drag_;
     drag_idx_ = -1;
-    resample();
-    Q_EMIT drag_ended();
+    moved_during_drag_ = false;
+
+    if (moved)
+    {
+      sort_ctrl();
+      resample();
+      Q_EMIT drag_ended();
+    }
+
     update();
   }
 }
@@ -264,7 +419,7 @@ void CurveCanvas::paintEvent(QPaintEvent *)
   }
 
   // Curve (drawn from resampled buffer)
-  if (!samples_.empty())
+  if (samples_.size() >= 2)
   {
     QPen curve_pen(palette().color(QPalette::Highlight), 2);
     p.setPen(curve_pen);
@@ -305,36 +460,17 @@ void CurveCanvas::resample()
 
   samples_.assign(curve_size_, 0.f);
 
-  const int n = static_cast<int>(ctrl_.size());
-
   for (int s = 0; s < curve_size_; ++s)
   {
     const float x = min_x_ +
                     (max_x_ - min_x_) * float(s) / float(curve_size_ - 1);
-
-    // Find the segment [i, i+1] that contains x.
-    int i = 0;
-    while (i < n - 2 && ctrl_[i + 1].x() < x)
-      ++i;
-
-    // Phantom endpoints for Catmull-Rom at the boundaries.
-    const float p0 = (i > 0) ? float(ctrl_[i - 1].y()) : float(ctrl_[i].y());
-    const float p1 = float(ctrl_[i].y());
-    const float p2 = float(ctrl_[i + 1].y());
-    const float p3 = (i + 2 < n) ? float(ctrl_[i + 2].y())
-                                 : float(ctrl_[i + 1].y());
-
-    // Local t within the segment.
-    const float seg_len = float(ctrl_[i + 1].x()) - float(ctrl_[i].x());
-    const float t = (seg_len > 1e-6f) ? (x - float(ctrl_[i].x())) / seg_len
-                                      : 0.f;
-
-    samples_[s] = std::clamp(catmull_rom(p0, p1, p2, p3, t), min_y_, max_y_);
+    samples_[s] = evaluate_at(x, ctrl_);
   }
 }
 
 void CurveCanvas::reset_to_value()
 {
+  clear_interaction_state();
   init_control_points();
   update();
 }
@@ -346,12 +482,55 @@ QPointF CurveCanvas::sample_to_canvas(float x, float y, const QRect &r) const
   return {r.left() + nx * r.width(), r.bottom() - ny * r.height()}; // Y flipped
 }
 
+bool CurveCanvas::set_control_points(const std::vector<QPointF> &pts)
+{
+  if (pts.size() < 2) return false;
+
+  clear_interaction_state();
+
+  ctrl_.clear();
+  ctrl_.reserve(pts.size());
+
+  for (const QPointF &pt : pts)
+  {
+    ctrl_.push_back(
+        {std::clamp(double(pt.x()), double(min_x_), double(max_x_)),
+         std::clamp(double(pt.y()), double(min_y_), double(max_y_))});
+  }
+
+  sort_ctrl();
+  update();
+  return true;
+}
+
+bool CurveCanvas::set_control_points_flat(const std::vector<float> &flat)
+{
+  std::vector<QPointF> pts;
+  if (!unpack_control_points(flat, pts)) return false;
+
+  return set_control_points(pts);
+}
+
 void CurveCanvas::sort_ctrl()
 {
   std::stable_sort(ctrl_.begin(),
                    ctrl_.end(),
                    [](const QPointF &a, const QPointF &b)
                    { return a.x() < b.x(); });
+}
+
+bool CurveCanvas::unpack_control_points(const std::vector<float> &flat,
+                                        std::vector<QPointF>     &out)
+{
+  if (flat.size() < 4 || (flat.size() % 2) != 0) return false;
+
+  out.clear();
+  out.reserve(flat.size() / 2);
+
+  for (size_t i = 0; i < flat.size(); i += 2)
+    out.emplace_back(flat[i], flat[i + 1]);
+
+  return true;
 }
 
 } // namespace meta::qt

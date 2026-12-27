@@ -58,6 +58,18 @@ public:
   // call after externally modifying the value (e.g. Reset button).
   void reset_to_value();
 
+  // --- Control points accessors and syncing
+
+  const std::vector<QPointF> &control_points() const;
+  std::vector<float>          control_points_flat() const;
+
+  bool set_control_points(const std::vector<QPointF> &pts);
+  bool set_control_points_flat(const std::vector<float> &flat);
+
+  bool matches_samples(const std::vector<QPointF> &pts, float tol = -1.f) const;
+  bool matches_samples_flat(const std::vector<float> &flat,
+                            float                     tol = -1.f) const;
+
 Q_SIGNALS:
   void curve_changed();
   void drag_ended();
@@ -92,10 +104,16 @@ private:
 
   // --- Catmull-Rom resampling
 
-  // evaluate a Catmull-Rom segment at t in [0,1] given four points.
-  float catmull_rom(float p0, float p1, float p2, float p3, float t);
+  // evaluate a sorted control-point list at domain position x using
+  // non-uniform Catmull-Rom (cubic Hermite with central-difference slopes).
+  float evaluate_at(float x, const std::vector<QPointF> &ctrl) const;
+
+  // unpack flat [x0, y0, x1, y1, ...] into control points.
+  static bool unpack_control_points(const std::vector<float> &flat,
+                                    std::vector<QPointF>     &out);
 
   void resample();
+  void clear_interaction_state();
 
   // --- Members
 
@@ -107,6 +125,7 @@ private:
 
   int     drag_idx_ = -1;
   int     hovered_idx_ = -1;
+  bool    moved_during_drag_ = false;
   QPointF drag_offset_;
 
   static constexpr int   pad_ = 8;       // canvas padding in px

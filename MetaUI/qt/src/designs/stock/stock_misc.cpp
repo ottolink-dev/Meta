@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 #include <QHBoxLayout>
@@ -41,14 +42,15 @@ MetaWidget *render_vec_float(AbstractAttribute &abstract_attr,
 {
   auto &attr = static_cast<Attribute<std::vector<float>> &>(abstract_attr);
   std::vector<float> &value = attr.value();
-  const int           default_size = value.size() ? value.size() : 16;
+  const int default_size = value.size() >= 2 ? static_cast<int>(value.size())
+                                             : 16;
 
   std::string       widget_type = meta::common::widget_type(attr);
   const std::string label_txt = meta::common::label(attr);
 
-  const int   curve_size = meta::common::try_get<int>(attr,
-                                                    "ui.curve_size",
-                                                    default_size);
+  const int curve_size = std::max(
+      meta::common::try_get<int>(attr, "ui.curve_size", default_size),
+      2);
   const float min_x = meta::common::try_get<float>(attr,
                                                    meta::keys::ui::min_x,
                                                    0.f);
@@ -88,36 +90,84 @@ MetaWidget *render_vec_float(AbstractAttribute &abstract_attr,
     btn_row->addWidget(reset_btn);
     layout->addLayout(btn_row);
 
+    auto updating_from_canvas = std::make_shared<bool>(false);
+
+    struct ScopedFlag
+    {
+      bool &flag;
+      explicit ScopedFlag(bool &f) : flag(f) { flag = true; }
+      ~ScopedFlag() { flag = false; }
+    };
+
+    auto save_control_points = [&attr, canvas]()
+    {
+      const std::vector<float> flat = canvas->control_points_flat();
+      attr.state()
+          .try_add(meta::keys::state::curve_control_points, flat)
+          ->value() = flat;
+    };
+
     widget->set_sync_from_model(
-        [canvas]()
+        [&attr, canvas, updating_from_canvas]()
         {
+          if (*updating_from_canvas) return;
+
           const QSignalBlocker blocker(canvas);
-          canvas->update();
+
+          if (const auto *flat = attr.state().try_value<std::vector<float>>(
+                  meta::keys::state::curve_control_points);
+              flat && canvas->matches_samples_flat(*flat))
+          {
+            canvas->set_control_points_flat(*flat);
+          }
+          else
+          {
+            canvas->reset_to_value();
+          }
         });
 
-    QObject::connect(canvas,
-                     &CurveCanvas::curve_changed,
-                     widget,
-                     [widget, &attr]()
-                     {
-                       Q_EMIT widget->edit_started();
-                       Q_EMIT widget->value_changed();
-                       attr.value_changed.notify(attr.value());
-                     });
+    widget->sync_widget_from_model();
 
-    QObject::connect(canvas,
-                     &CurveCanvas::drag_ended,
-                     widget,
-                     [widget, &attr]()
-                     {
-                       Q_EMIT widget->edit_ended();
-                       attr.value_changed.notify(attr.value());
-                     });
+    QObject::connect(
+        canvas,
+        &CurveCanvas::curve_changed,
+        widget,
+        [widget, &attr, save_control_points, updating_from_canvas]()
+        {
+          save_control_points();
+
+          Q_EMIT widget->edit_started();
+          Q_EMIT widget->value_changed();
+
+          const ScopedFlag guard(*updating_from_canvas);
+          attr.value_changed.notify(attr.value());
+        });
+
+    QObject::connect(
+        canvas,
+        &CurveCanvas::drag_ended,
+        widget,
+        [widget, &attr, save_control_points, updating_from_canvas]()
+        {
+          save_control_points();
+
+          Q_EMIT widget->edit_ended();
+
+          const ScopedFlag guard(*updating_from_canvas);
+          attr.value_changed.notify(attr.value());
+        });
 
     QObject::connect(reset_btn,
                      &QPushButton::clicked,
                      widget,
-                     [&attr, curve_size, min_y, max_y, canvas, widget]()
+                     [&attr,
+                      curve_size,
+                      min_y,
+                      max_y,
+                      canvas,
+                      widget,
+                      save_control_points,
+                      updating_from_canvas]()
                      {
                        std::vector<float> new_value;
                        new_value.reserve(curve_size);
@@ -128,8 +178,13 @@ MetaWidget *render_vec_float(AbstractAttribute &abstract_attr,
                          new_value.push_back(min_y + t * (max_y - min_y));
                        }
 
-                       attr.set_from_any(new_value);
-                       canvas->reset_to_value();
+                       {
+                         const ScopedFlag guard(*updating_from_canvas);
+                         attr.value() = std::move(new_value);
+                         canvas->reset_to_value();
+                         save_control_points();
+                         attr.value_changed.notify(attr.value());
+                       }
 
                        Q_EMIT widget->edit_started();
                        Q_EMIT widget->value_changed();
