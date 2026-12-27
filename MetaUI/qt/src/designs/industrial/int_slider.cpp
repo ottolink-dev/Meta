@@ -46,6 +46,9 @@ IntSlider::IntSlider(Attribute<int>   &attr,
   category_ = meta::common::category(attr);
   min_ = meta::common::min(attr);
   max_ = meta::common::max(attr);
+  step_ = std::max(
+      1,
+      meta::common::try_get<int>(attr, meta::keys::constraints::step, 1));
 
   unbounded_ = !has_usable_range(min_, max_);
 
@@ -79,6 +82,7 @@ IntSlider::IntSlider(Attribute<int>   &attr,
 
   setFixedHeight(theme().metrics.row_height);
   setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  setMouseTracking(true);
 
   glide_ = new Glide(theme().metrics.glide_ms, this);
   highlight_ = new SliderHighlight(*this, theme().metrics);
@@ -198,10 +202,12 @@ void IntSlider::paintEvent(QPaintEvent *)
 {
   QPainter painter(this);
 
+  const bool           with_buttons = show_buttons();
   const SliderGeometry geometry = SliderGeometry::compute(theme(),
                                                           width(),
                                                           height(),
-                                                          norm_);
+                                                          norm_,
+                                                          with_buttons);
 
   SliderVisual visual;
   visual.category = category_;
@@ -211,6 +217,13 @@ void IntSlider::paintEvent(QPaintEvent *)
   visual.dragging = dragging_;
   visual.hover = highlight_ ? highlight_->hover() : 0.0;
   visual.drag = highlight_ ? highlight_->drag() : 0.0;
+  visual.show_step_buttons = with_buttons;
+  visual.minus_hovered = minus_hovered_;
+  visual.plus_hovered = plus_hovered_;
+  visual.minus_pressed = minus_pressed_;
+  visual.plus_pressed = plus_pressed_;
+  visual.at_min = value_ <= min_;
+  visual.at_max = value_ >= input_max_;
 
   QFont label_font = row_label_font();
   visual.label = elide_label(
@@ -230,9 +243,7 @@ void IntSlider::resizeEvent(QResizeEvent *event)
     return;
   }
 
-  field_->setGeometry(
-      SliderGeometry::compute(theme(), width(), height(), norm_).field);
-  field_->setFont(fitted_field_font(theme(), field_->text(), field_->width()));
+  update_field_geometry();
 
   QWidget::resizeEvent(event);
 }
@@ -247,10 +258,42 @@ void IntSlider::mousePressEvent(QMouseEvent *event)
     return;
   }
 
+  const bool           with_buttons = show_buttons();
   const SliderGeometry g = SliderGeometry::compute(theme(),
                                                    width(),
                                                    height(),
-                                                   norm_);
+                                                   norm_,
+                                                   with_buttons);
+
+  if (with_buttons)
+  {
+    if (g.minus_button.contains(event->pos()))
+    {
+      setFocus(Qt::MouseFocusReason);
+      if (value_ > min_)
+      {
+        minus_pressed_ = true;
+        handle_step(-1, event->modifiers());
+        update();
+      }
+      event->accept();
+      return;
+    }
+
+    if (g.plus_button.contains(event->pos()))
+    {
+      setFocus(Qt::MouseFocusReason);
+      if (value_ < input_max_)
+      {
+        plus_pressed_ = true;
+        handle_step(1, event->modifiers());
+        update();
+      }
+      event->accept();
+      return;
+    }
+  }
+
   if (!g.rail.adjusted(-4, -10, 4, 10).contains(event->pos()))
   {
     event->ignore();
@@ -308,7 +351,11 @@ void IntSlider::mousePressEvent(QMouseEvent *event)
 
 void IntSlider::mouseMoveEvent(QMouseEvent *event)
 {
-  if (!dragging_) return;
+  if (!dragging_)
+  {
+    update_button_hover(event->pos());
+    return;
+  }
 
   regear(event->pos().x(), event->modifiers());
 
@@ -323,6 +370,15 @@ void IntSlider::mouseMoveEvent(QMouseEvent *event)
 
 void IntSlider::mouseReleaseEvent(QMouseEvent *event)
 {
+  if (minus_pressed_ || plus_pressed_)
+  {
+    minus_pressed_ = false;
+    plus_pressed_ = false;
+    update();
+    event->accept();
+    return;
+  }
+
   if (!dragging_) return;
 
   regear(event->pos().x(), event->modifiers());
@@ -347,19 +403,52 @@ void IntSlider::mouseReleaseEvent(QMouseEvent *event)
 
 void IntSlider::enterEvent(QEnterEvent *event)
 {
+  hovered_ = true;
   if (highlight_) highlight_->set_hovered(true);
+  update_field_geometry();
+  update_button_hover(event->position().toPoint());
+  update();
   Control<int>::enterEvent(event);
 }
 
 void IntSlider::leaveEvent(QEvent *event)
 {
+  hovered_ = false;
+  minus_hovered_ = false;
+  plus_hovered_ = false;
+  minus_pressed_ = false;
+  plus_pressed_ = false;
   if (highlight_) highlight_->set_hovered(false);
+  update_field_geometry();
+  update();
   Control<int>::leaveEvent(event);
 }
 
 void IntSlider::mouseDoubleClickEvent(QMouseEvent *event)
 {
   if (is_locked()) return;
+
+  if (show_buttons())
+  {
+    const SliderGeometry g = SliderGeometry::compute(theme(),
+                                                     width(),
+                                                     height(),
+                                                     norm_,
+                                                     true);
+    if (g.minus_button.contains(event->pos()))
+    {
+      if (value_ > min_) handle_step(-1, event->modifiers());
+      event->accept();
+      return;
+    }
+
+    if (g.plus_button.contains(event->pos()))
+    {
+      if (value_ < input_max_) handle_step(1, event->modifiers());
+      event->accept();
+      return;
+    }
+  }
 
   if (press_on_value_ && field_)
   {
@@ -416,12 +505,12 @@ bool IntSlider::handle_step(int steps, Qt::KeyboardModifiers modifiers)
   if (modifiers & Qt::ShiftModifier)
     step_mult = static_cast<long long>(kFineMultiplier);
 
-  // One step is one unit, which is what an integer control should do
-  // regardless of how wide its range happens to be. Widened to 64 bits before
-  // the clamp because a Seed sits in [0, INT_MAX] and value_ + steps would
-  // otherwise overflow at the top of it.
-  const long long stepped = static_cast<long long>(value_) + steps * step_mult;
-  commit_value(int(std::clamp<long long>(stepped, min_, max_)));
+  // One step is `step_` (default 1), clamped to the data constraints
+  // [min_, input_max_]. Widened to 64 bits before the clamp because a Seed
+  // sits in [0, INT_MAX] and value_ + delta would otherwise overflow.
+  const long long delta = static_cast<long long>(steps) * step_ * step_mult;
+  const long long stepped = static_cast<long long>(value_) + delta;
+  commit_value(int(std::clamp<long long>(stepped, min_, input_max_)));
   return true;
 }
 
@@ -442,6 +531,15 @@ bool IntSlider::handle_activate()
 
 void IntSlider::on_state_changed()
 {
+  if (is_locked())
+  {
+    minus_hovered_ = false;
+    plus_hovered_ = false;
+    minus_pressed_ = false;
+    plus_pressed_ = false;
+  }
+
+  update_field_geometry();
   restyle_field(field_ && field_->hasFocus());
   update();
 }
@@ -606,6 +704,42 @@ void IntSlider::restyle_field(bool editing)
   field_->setReadOnly(is_locked());
   field_->setStyleSheet(
       slider_value_stylesheet(theme(), editing, is_modified(), is_locked()));
+}
+
+bool IntSlider::show_buttons() const { return hovered_ && !is_locked(); }
+
+void IntSlider::update_field_geometry()
+{
+  if (!field_) return;
+
+  field_->setGeometry(
+      SliderGeometry::compute(theme(), width(), height(), norm_, show_buttons())
+          .field);
+  field_->setFont(fitted_field_font(theme(), field_->text(), field_->width()));
+}
+
+void IntSlider::update_button_hover(const QPoint &pos)
+{
+  bool minus = false;
+  bool plus = false;
+
+  if (show_buttons())
+  {
+    const SliderGeometry g = SliderGeometry::compute(theme(),
+                                                     width(),
+                                                     height(),
+                                                     norm_,
+                                                     true);
+    minus = g.minus_button.contains(pos);
+    plus = g.plus_button.contains(pos);
+  }
+
+  if (minus != minus_hovered_ || plus != plus_hovered_)
+  {
+    minus_hovered_ = minus;
+    plus_hovered_ = plus;
+    update();
+  }
 }
 
 } // namespace meta::qt::industrial

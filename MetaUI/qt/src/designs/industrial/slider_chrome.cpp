@@ -17,7 +17,8 @@ namespace meta::qt::industrial
 SliderGeometry SliderGeometry::compute(const Theme &theme,
                                        int          width,
                                        int          height,
-                                       qreal        norm)
+                                       qreal        norm,
+                                       bool         with_buttons)
 {
   const Metrics &m = theme.metrics;
 
@@ -50,15 +51,30 @@ SliderGeometry SliderGeometry::compute(const Theme &theme,
                  int(std::round(g.fill_w)),
                  g.rail.height());
 
-  g.field = QRect(g.rail.right() + 1 - m.slider_value_inset - field_width,
+  const int btn_w = with_buttons
+                        ? std::min(m.slider_button_width, g.rail.width() / 4)
+                        : 0;
+
+  if (with_buttons && btn_w > 0)
+  {
+    g.minus_button = QRect(g.rail.x(), g.rail.y(), btn_w, g.rail.height());
+    g.plus_button = QRect(g.rail.right() + 1 - btn_w,
+                          g.rail.y(),
+                          btn_w,
+                          g.rail.height());
+  }
+
+  g.field = QRect(g.rail.right() + 1 - btn_w - m.slider_value_inset -
+                      field_width,
                   (height - m.slider_value_height) / 2,
                   field_width,
                   m.slider_value_height);
 
   // up to the right end of the value; label_room() keeps it off the digits
-  g.label = QRect(m.slider_label_inset,
+  const int label_left = btn_w + m.slider_label_inset;
+  g.label = QRect(label_left,
                   0,
-                  std::max(0, g.field.right() - m.slider_label_inset),
+                  std::max(0, g.field.right() - label_left),
                   height);
 
   return g;
@@ -216,6 +232,73 @@ void paint_label(QPainter             &painter,
                    visual.label);
 }
 
+/// Hover-only -/+ buttons sitting inside the left and right ends of the rail.
+void paint_step_buttons(QPainter             &painter,
+                        const Theme          &theme,
+                        const SliderGeometry &geometry,
+                        const SliderVisual   &visual,
+                        qreal                 hover)
+{
+  if (!visual.show_step_buttons || hover <= 0.0) return;
+  if (geometry.minus_button.isEmpty() || geometry.plus_button.isEmpty()) return;
+
+  const Metrics &m = theme.metrics;
+  const qreal    base_opacity = painter.opacity();
+  painter.setOpacity(base_opacity * hover);
+
+  const QColor separator = blend(theme.slider_field_border,
+                                 theme.field_border_hover,
+                                 theme.slider_border_hover);
+  const qreal  half = 0.5 * m.slider_button_glyph;
+
+  auto draw_button = [&](const QRect &rect,
+                         bool         is_plus,
+                         bool         hovered,
+                         bool         pressed,
+                         bool         at_bound)
+  {
+    const QRectF area(rect);
+
+    // Subtle backing so the glyph reads cleanly over the fill tint.
+    QColor bg = blend(theme.field, theme.field_hover, theme.slider_field_hover);
+    if (!at_bound && pressed)
+      bg = blend(bg, theme.ink_primary, theme.slider_button_press);
+    else if (!at_bound && hovered)
+      bg = blend(bg, theme.ink_primary, theme.slider_button_hover);
+
+    painter.fillRect(area, bg);
+
+    const qreal sep_x = is_plus ? area.left() + 0.5 : area.right() - 0.5;
+    painter.setPen(QPen(separator, 1.0));
+    painter.drawLine(QPointF(sep_x, area.top()), QPointF(sep_x, area.bottom()));
+
+    QColor ink = at_bound ? theme.ink_locked
+                          : (hovered ? theme.ink_modified : theme.ink_icon);
+    QPen   glyph_pen(ink, 1.4, Qt::SolidLine, Qt::RoundCap);
+    painter.setPen(glyph_pen);
+
+    const QPointF center = area.center();
+    painter.drawLine(QPointF(center.x() - half, center.y()),
+                     QPointF(center.x() + half, center.y()));
+    if (is_plus)
+      painter.drawLine(QPointF(center.x(), center.y() - half),
+                       QPointF(center.x(), center.y() + half));
+  };
+
+  draw_button(geometry.minus_button,
+              false,
+              visual.minus_hovered,
+              visual.minus_pressed,
+              visual.at_min);
+  draw_button(geometry.plus_button,
+              true,
+              visual.plus_hovered,
+              visual.plus_pressed,
+              visual.at_max);
+
+  painter.setOpacity(base_opacity);
+}
+
 } // namespace
 
 void paint_slider_row(QPainter             &painter,
@@ -284,6 +367,8 @@ void paint_slider_row(QPainter             &painter,
                             0.5 * w,
                             0.5 * w);
   }
+
+  paint_step_buttons(painter, theme, geometry, visual, hover);
 
   painter.setClipping(false);
   paint_field_border(painter, theme, shape, visual, hover, drag);

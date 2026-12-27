@@ -25,17 +25,20 @@ namespace meta::qt::industrial
  */
 struct SliderGeometry
 {
-  QRect label;      ///< room for the label, up to the right end of the value
-  QRect rail;       ///< the field the fill and level mark sit in
-  QRect fill;       ///< tinted part of the rail, left of the mark
-  QRect thumb;      ///< the level mark, at its resting width
-  QRect field;      ///< value readout, inside the rail at its right end
-  qreal fill_w = 0; ///< fill width to the sub-pixel, so a glide never steps
+  QRect label;        ///< room for the label, up to the right end of the value
+  QRect rail;         ///< the field the fill and level mark sit in
+  QRect fill;         ///< tinted part of the rail, left of the mark
+  QRect thumb;        ///< the level mark, at its resting width
+  QRect field;        ///< value readout, inside the rail at its right end
+  QRect minus_button; ///< left step button inside the rail, when shown
+  QRect plus_button;  ///< right step button inside the rail, when shown
+  qreal fill_w = 0;   ///< fill width to the sub-pixel, so a glide never steps
 
   static SliderGeometry compute(const Theme &theme,
                                 int          width,
                                 int          height,
-                                qreal        norm);
+                                qreal        norm,
+                                bool         with_buttons = false);
 };
 
 /// What the shared painter needs to know about the row's current state.
@@ -64,6 +67,15 @@ struct SliderVisual
 
   /// How far a drag has eased in, 0..1.
   qreal drag = 0.0;
+
+  // --- hover-only inside -/+ step buttons
+  bool show_step_buttons = false;
+  bool minus_hovered = false;
+  bool plus_hovered = false;
+  bool minus_pressed = false;
+  bool plus_pressed = false;
+  bool at_min = false;
+  bool at_max = false;
 };
 
 /** @brief Paint the field, the fill, the level mark and the label.

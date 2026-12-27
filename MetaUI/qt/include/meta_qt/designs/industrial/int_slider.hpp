@@ -75,6 +75,9 @@ private:
   void apply_value(int value, bool glide);
   void refresh_field(bool force = false);
   void restyle_field(bool editing = false);
+  void update_field_geometry();
+  void update_button_hover(const QPoint &pos);
+  bool show_buttons() const;
 
   /// Measure a drag again from `x` when Shift or Ctrl changes part-way.
   void regear(int x, Qt::KeyboardModifiers modifiers);
@@ -97,6 +100,7 @@ private:
   int         min_ = 0;
   int         max_ = 1;
   int         input_max_ = 1;
+  int         step_ = 1;
   int         value_ = 0;
   std::string label_;
   std::string category_;
@@ -112,6 +116,11 @@ private:
   qreal      norm_ = 0.0;
   QLineEdit *field_ = nullptr;
   bool       dragging_ = false;
+  bool       hovered_ = false;
+  bool       minus_hovered_ = false;
+  bool       plus_hovered_ = false;
+  bool       minus_pressed_ = false;
+  bool       plus_pressed_ = false;
 
   SliderHighlight *highlight_ = nullptr; ///< pointer and drag, eased
 

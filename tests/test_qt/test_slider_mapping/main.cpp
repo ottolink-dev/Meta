@@ -24,6 +24,7 @@
 #include <utility>
 
 #include <QApplication>
+#include <QEnterEvent>
 #include <QLineEdit>
 #include <QMouseEvent>
 
@@ -144,12 +145,16 @@ void double_click(QWidget *slider, QPoint pos)
 }
 
 /// Where the value's digits sit in `slider` right now.
-QPoint value_point(const Theme &theme, QWidget *slider, qreal norm)
+QPoint value_point(const Theme &theme,
+                   QWidget     *slider,
+                   qreal        norm,
+                   bool         with_buttons = false)
 {
   const auto geometry = industrial::SliderGeometry::compute(theme,
                                                             slider->width(),
                                                             slider->height(),
-                                                            norm);
+                                                            norm,
+                                                            with_buttons);
   QLineEdit *field = field_of(slider);
   if (!field) return geometry.field.center();
 
@@ -169,7 +174,8 @@ void check_value_over_rail(const Theme &theme,
                            T            at_rest,
                            T            fallback,
                            T            span,
-                           const char  *name)
+                           const char  *name,
+                           bool         with_buttons = false)
 {
   const auto tag = [name](const char *what)
   { return std::string(name) + ": " + what; };
@@ -193,13 +199,14 @@ void check_value_over_rail(const Theme &theme,
   const auto   geometry = industrial::SliderGeometry::compute(theme,
                                                             slider.width(),
                                                             slider.height(),
-                                                            0.5);
+                                                            0.5,
+                                                            with_buttons);
   const QPoint middle(geometry.rail.center().x(), slider.height() / 2);
 
   // --- press and drag over the value moves the value
   slider.set(at_rest);
   flush();
-  drag(&slider, value_point(theme, &slider, 0.5), middle);
+  drag(&slider, value_point(theme, &slider, 0.5, with_buttons), middle);
   std::cout << name << " dragged from the value to the middle: " << slider.get()
             << '\n';
   check(std::abs(double(slider.get()) - double(span) / 2.0) <
@@ -211,7 +218,7 @@ void check_value_over_rail(const Theme &theme,
   // --- double-click on the value types, and leaves the value alone
   slider.set(at_rest);
   flush();
-  double_click(&slider, value_point(theme, &slider, 0.5));
+  double_click(&slider, value_point(theme, &slider, 0.5, with_buttons));
   check(slider.get() == at_rest,
         tag("a double-click on the value leaves the value unchanged").c_str());
   check(QApplication::focusWidget() == field,
@@ -227,7 +234,7 @@ void check_value_over_rail(const Theme &theme,
   check(field->testAttribute(Qt::WA_TransparentForMouseEvents),
         tag("the closed field lets the pointer through again").c_str());
 
-  drag(&slider, value_point(theme, &slider, 0.5), middle);
+  drag(&slider, value_point(theme, &slider, 0.5, with_buttons), middle);
   check(std::abs(double(slider.get()) - double(span) / 2.0) <
             double(span) * 0.02,
         tag("after typing, a drag on the value moves it again").c_str());
@@ -532,7 +539,142 @@ int main(int argc, char **argv)
     int_attr->metadata().add(meta::keys::constraints::min, 0);
     int_attr->metadata().add(meta::keys::constraints::max, 100);
     industrial::IntSlider int_slider(*int_attr, reset_ctx);
-    check_value_over_rail(theme, int_slider, 25, 75, 100, "int");
+    check_value_over_rail(theme, int_slider, 25, 75, 100, "int", true);
+  }
+
+  // --- hover-only +/- step buttons on IntSlider (issue #60) ---------------
+  {
+    auto hover_at = [](QWidget *w, QPoint pos)
+    {
+      QEnterEvent enter(QPointF(pos),
+                        QPointF(pos),
+                        QPointF(w->mapToGlobal(pos)));
+      QApplication::sendEvent(w, &enter);
+      flush();
+    };
+
+    auto click_at = [](QWidget *w, QPoint pos)
+    {
+      for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease})
+      {
+        QMouseEvent event(type,
+                          QPointF(pos),
+                          QPointF(w->mapToGlobal(pos)),
+                          Qt::LeftButton,
+                          type == QEvent::MouseButtonPress ? Qt::LeftButton
+                                                           : Qt::NoButton,
+                          Qt::NoModifier);
+        QApplication::sendEvent(w, &event);
+      }
+      flush();
+    };
+
+    RowContext reset_ctx = ctx;
+    reset_ctx.default_value = [](const std::string &) -> std::any { return 5; };
+
+    // Default step = 1, clamped to [min, max]
+    auto *attr = container.add("step_buttons_default", 1);
+    attr->metadata().add(meta::keys::constraints::min, 0);
+    attr->metadata().add(meta::keys::constraints::max, 2);
+    industrial::IntSlider slider(*attr, reset_ctx);
+    slider.resize(300, 32);
+    slider.show();
+    flush();
+
+    const auto g = industrial::SliderGeometry::compute(theme,
+                                                       slider.width(),
+                                                       slider.height(),
+                                                       0.5,
+                                                       true);
+    hover_at(&slider, g.minus_button.center());
+
+    click_at(&slider, g.plus_button.center());
+    check(slider.get() == 2, "IntSlider + button increments by default step 1");
+    click_at(&slider, g.plus_button.center());
+    check(slider.get() == 2, "IntSlider + button clamps at max");
+
+    click_at(&slider, g.minus_button.center());
+    check(slider.get() == 1, "IntSlider - button decrements by default step 1");
+    click_at(&slider, g.minus_button.center());
+    check(slider.get() == 0, "IntSlider - button clamps at min");
+    click_at(&slider, g.minus_button.center());
+    check(slider.get() == 0, "IntSlider - button stays clamped at min");
+
+    // Double-clicking + must step (press 0->1, dblclick 1->2), not reset to
+    // default (5)
+    slider.set(0);
+    flush();
+    double_click(&slider, g.plus_button.center());
+    check(slider.get() == 2,
+          "double-clicking IntSlider + steps instead of resetting");
+
+    // Locked slider ignores button clicks
+    slider.set(1);
+    slider.set_locked(true);
+    flush();
+    click_at(&slider, g.plus_button.center());
+    check(slider.get() == 1, "locked IntSlider ignores + button clicks");
+
+    slider.hide();
+
+    // Custom constraints.step and data constraint (input_max_) > ui.drag_max
+    auto *step_attr = container.add("step_buttons_drag_max", 8);
+    step_attr->metadata().add(meta::keys::constraints::min, 0);
+    step_attr->metadata().add(meta::keys::constraints::max, 20);
+    step_attr->metadata().add(meta::keys::constraints::step, 5);
+    step_attr->metadata().add(meta::keys::ui::drag_max, 10);
+    industrial::IntSlider step_slider(*step_attr, ctx);
+    step_slider.resize(300, 32);
+    step_slider.show();
+    flush();
+
+    const auto gs = industrial::SliderGeometry::compute(theme,
+                                                        step_slider.width(),
+                                                        step_slider.height(),
+                                                        0.5,
+                                                        true);
+    hover_at(&step_slider, gs.plus_button.center());
+
+    click_at(&step_slider, gs.plus_button.center());
+    check(step_slider.get() == 13,
+          "IntSlider + button uses constraints.step and passes ui.drag_max");
+    click_at(&step_slider, gs.plus_button.center());
+    check(step_slider.get() == 18,
+          "IntSlider + button continues past ui.drag_max");
+    click_at(&step_slider, gs.plus_button.center());
+    check(step_slider.get() == 20,
+          "IntSlider + button clamps at constraints.max");
+
+    click_at(&step_slider, gs.minus_button.center());
+    check(step_slider.get() == 15,
+          "IntSlider - button decrements by constraints.step");
+
+    step_slider.hide();
+
+    // Overflow safety near INT_MAX on unbounded IntSlider
+    auto *seed_attr = container.add("step_buttons_seed",
+                                    std::numeric_limits<int>::max() - 1);
+    seed_attr->metadata().add(meta::keys::constraints::min, 0);
+    seed_attr->metadata().add(meta::keys::constraints::max,
+                              std::numeric_limits<int>::max());
+    seed_attr->metadata().add(meta::keys::constraints::step, 5);
+    industrial::IntSlider seed_slider(*seed_attr, ctx);
+    seed_slider.resize(300, 32);
+    seed_slider.show();
+    flush();
+
+    const auto gu = industrial::SliderGeometry::compute(theme,
+                                                        seed_slider.width(),
+                                                        seed_slider.height(),
+                                                        0.5,
+                                                        true);
+    hover_at(&seed_slider, gu.plus_button.center());
+
+    click_at(&seed_slider, gu.plus_button.center());
+    check(seed_slider.get() == std::numeric_limits<int>::max(),
+          "IntSlider + button clamps cleanly at INT_MAX without overflow");
+
+    seed_slider.hide();
   }
 
   std::cout << "slider mapping checks: failures=" << failures << '\n';

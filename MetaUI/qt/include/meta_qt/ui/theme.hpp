@@ -82,7 +82,9 @@ struct Metrics
   int   slider_label_inset = 12; ///< label from the left end of the field
   int   slider_value_inset = 5;  ///< value field from the right end
   int   slider_value_height = 22;
-  int   slider_value_radius = 6; ///< corners of the value field while typing
+  int   slider_value_radius = 6;   ///< corners of the value field while typing
+  int   slider_button_width = 24;  ///< width of each hover-only -/+ button
+  qreal slider_button_glyph = 8.0; ///< arm-to-arm span of the -/+ glyphs
   qreal level_mark_width = 2.0;
   qreal level_mark_width_drag = 3.0;
   qreal level_mark_inset = 6.0; ///< mark from the top and bottom of the field
@@ -286,6 +288,8 @@ struct Theme
   qreal slider_field_hover = 0.25;  ///< field towards field_hover
   qreal slider_border_hover = 0.55; ///< border towards field_border_hover
   qreal slider_border_drag = 0.35;  ///< border towards the accent
+  qreal slider_button_hover = 0.12; ///< ink plate over a hovered -/+ button
+  qreal slider_button_press = 0.20; ///< ink plate over a pressed -/+ button
 
   // --- range rows: a histogram, if the host gives one, faint in the field
   qreal histogram_alpha = 0.08;          ///< ink, outside the range
