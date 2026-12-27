@@ -7,6 +7,7 @@ var keys_8hpp =
     [ "meta::keys::state::brush_strength", "namespacemeta_1_1keys_1_1state.html#a1e16eccf37c1f905767f1a3007a34206", null ],
     [ "meta::keys::ui::category", "namespacemeta_1_1keys_1_1ui.html#af0ac6f352b76ce82ed944bf38611fd28", null ],
     [ "meta::keys::ui::closed", "namespacemeta_1_1keys_1_1ui.html#a742596fce7cefc8fe16bbb4db637749d", null ],
+    [ "meta::keys::state::curve_control_points", "namespacemeta_1_1keys_1_1state.html#a2478f92033c1ab6b051a5784f604664f", null ],
     [ "meta::keys::ui::data_provider", "namespacemeta_1_1keys_1_1ui.html#a22e55e1dfdc12a85ff78bb397765df73", null ],
     [ "meta::keys::ui::drag_max", "namespacemeta_1_1keys_1_1ui.html#ac5900269126610e990455364219bab07", null ],
     [ "meta::keys::ui::enabled_by", "namespacemeta_1_1keys_1_1ui.html#aaa0c4a67248b57b05106546736f09336", null ],
